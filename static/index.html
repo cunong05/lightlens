@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LightLens - Lightchain, in plain language</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#fff8ec;color:#263238}
+main{max-width:860px;margin:auto;padding:32px 20px 60px}
+h1{font-size:44px;margin:8px 0}.tag{color:#607d8b;font-size:18px}
+.card{background:#fff;border:1px solid #ffe0b2;border-radius:18px;padding:22px;margin-top:22px;box-shadow:0 8px 30px rgba(255,160,0,.12)}
+.modes{display:flex;gap:10px;flex-wrap:wrap}
+button{border:0;border-radius:999px;padding:11px 18px;cursor:pointer;font-weight:600;background:#eceff1}
+button.on{background:#ff9800;color:#fff}button.go{background:#263238;color:#fff;width:100%;padding:15px;font-size:17px}
+textarea{width:100%;min-height:170px;box-sizing:border-box;border:1px solid #cfd8dc;border-radius:12px;padding:14px;font:14px monospace;margin:16px 0}
+pre{white-space:pre-wrap;font:15px/1.55 system-ui}
+.proof{background:#fff3e0;border-radius:12px;padding:14px;font:13px monospace;word-break:break-all}
+small{color:#78909c}
+</style></head><body><main>
+<div>💡 LIGHTCHAIN, EXPLAINED</div><h1>LightLens</h1>
+<p class="tag">Paste a transaction, an error log, or contract code. LightLens explains it in plain language, and every answer carries its Lightchain job proof.</p>
+<div class="card">
+<div class="modes">
+<button data-mode="transaction" class="on">Transaction</button>
+<button data-mode="error">Error log</button>
+<button data-mode="contract">Contract code</button>
+<button id="sample">Load sample</button>
+</div>
+<textarea id="input" placeholder="Paste here..."></textarea>
+<button class="go" id="go">Explain it</button>
+<p><small>Your API key stays on the server. Contract mode is an explanation, not an official audit.</small></p>
+</div>
+<div class="card" id="out" hidden><h2>Explanation</h2><pre id="text"></pre>
+<h3>Proof of computation</h3><div class="proof" id="proof"></div></div>
+<script>
+let mode="transaction";
+const samples={
+transaction:"tx 0x8f3a... status success, from 0x1111... to 0x2222..., value 12.5 LCAI, gas used 21000, fee 0.0004 LCAI, block 1842033",
+error:"Error: execution reverted: ERC20: transfer amount exceeds balance at Wallet.send (wallet.js:42) code=CALL_EXCEPTION",
+contract:"contract Vault { address public owner; function withdraw(uint amount) public { require(msg.sender==owner); payable(owner).transfer(amount); } }"};
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;
+document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x===b))});
+document.getElementById("sample").onclick=()=>document.getElementById("input").value=samples[mode];
+document.getElementById("go").onclick=async()=>{
+ const out=document.getElementById("out"),text=document.getElementById("text"),proof=document.getElementById("proof");
+ out.hidden=false;text.textContent="Asking the Lightchain network...";proof.textContent="";
+ try{
+  const r=await fetch("/api/explain",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({mode,text:document.getElementById("input").value})});
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.error||r.status);
+  text.textContent=d.explanation;
+  proof.textContent="model: "+d.model+"\njob_id: "+(d.job_id||"-")+"\ntx_hash: "+(d.tx_hash||"-")+"\nworker: "+(d.worker||"-");
+ }catch(e){text.textContent="Could not explain: "+e.message}
+};
+</script></main></body></html>
