@@ -2,9 +2,11 @@
 
 Plain-language explainer for Lightchain data, built for the Build with Lightchain program (Chain track).
 
-Paste a transaction, an error log, or smart contract code. LightLens sends it to the Lightchain API (OpenAI-compatible) and returns a beginner-friendly explanation with headings: what happened, key facts, what to do next. Every answer shows its proof of computation: model, job_id, tx_hash, and worker, straight from the API response.
+Paste a transaction, an error log, smart contract code, or a wallet address with its activity. LightLens sends it to the Lightchain API (OpenAI-compatible) and returns a beginner-friendly explanation with headings: what happened, key facts, what to do next. Every answer shows its proof of computation: model, job_id, tx_hash, and worker, straight from the API response.
 
-Contract mode is an explanation, not an official audit, and the prompt says so.
+Contract mode is an explanation, not an official audit, and the prompt says so. Wallet mode requires a 0x address and only summarizes activity you paste; it never invents a balance or holding.
+
+Results are kept in a local browser history (open or delete past explanations, nothing uploaded) and can be shared or copied with their proof attached.
 
 ## Run
 

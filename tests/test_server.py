@@ -23,6 +23,14 @@ class T(unittest.TestCase):
         with self.assertRaises(ValueError): server.build_prompt("error", "x"*12001)
     def test_contract_not_audit(self):
         self.assertIn("not an official audit", server.MODES["contract"])
+    def test_wallet_mode(self):
+        addr = "0x" + "11" * 20
+        msgs = server.build_prompt("wallet", addr + " received 2 LCAI")
+        self.assertIn(addr, msgs[1]["content"])
+        self.assertIn("Never invent a balance", server.MODES["wallet"])
+    def test_wallet_needs_address(self):
+        with self.assertRaises(ValueError): server.build_prompt("wallet", "my wallet is empty")
+        with self.assertRaises(ValueError): server.build_prompt("wallet", "0x1234")
     def test_call_api_proof(self):
         r = server.call_api(server.build_prompt("error","boom"), api_key="test", opener=lambda req,timeout: FakeResp())
         self.assertEqual(r["job_id"], "1"); self.assertEqual(r["tx_hash"], "0xabc")

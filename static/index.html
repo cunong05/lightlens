@@ -13,41 +13,82 @@ textarea{width:100%;min-height:170px;box-sizing:border-box;border:1px solid #cfd
 pre{white-space:pre-wrap;font:15px/1.55 system-ui}
 .proof{background:#fff3e0;border-radius:12px;padding:14px;font:13px monospace;word-break:break-all}
 small{color:#78909c}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.hist{border-top:1px solid #ffe0b2;padding:12px 0}
+.hist button{padding:7px 13px}
 </style></head><body><main>
 <div>💡 LIGHTCHAIN, EXPLAINED</div><h1>LightLens</h1>
-<p class="tag">Paste a transaction, an error log, or contract code. LightLens explains it in plain language, and every answer carries its Lightchain job proof.</p>
+<p class="tag">Paste a transaction, an error log, contract code, or a wallet address with its activity. LightLens explains it in plain language, and every answer carries its Lightchain job proof.</p>
 <div class="card">
 <div class="modes">
 <button data-mode="transaction" class="on">Transaction</button>
 <button data-mode="error">Error log</button>
 <button data-mode="contract">Contract code</button>
+<button data-mode="wallet">Wallet</button>
 <button id="sample">Load sample</button>
 </div>
 <textarea id="input" placeholder="Paste here..."></textarea>
 <button class="go" id="go">Explain it</button>
-<p><small>Your API key stays on the server. Contract mode is an explanation, not an official audit.</small></p>
+<p><small>Your API key stays on the server. Contract mode is an explanation, not an official audit. Wallet mode only uses activity you paste, it never invents a balance.</small></p>
 </div>
-<div class="card" id="out" hidden><h2>Explanation</h2><pre id="text"></pre>
-<h3>Proof of computation</h3><div class="proof" id="proof"></div></div>
+<div class="card" id="out" hidden><div class="row"><h2>Explanation</h2><button id="share">Share result</button></div><pre id="text"></pre>
+<h3>Proof of computation</h3><div class="proof" id="proof"></div>
+<p><small id="sharemsg"></small></p></div>
+<div class="card" id="histcard"><div class="row"><h2>History</h2><button id="clearhist">Clear history</button></div>
+<p><small>Saved only in this browser. Nothing is uploaded.</small></p><div id="hist"></div></div>
 <script>
-let mode="transaction";
+let mode="transaction", last=null;
 const samples={
 transaction:"tx 0x8f3a... status success, from 0x1111... to 0x2222..., value 12.5 LCAI, gas used 21000, fee 0.0004 LCAI, block 1842033",
 error:"Error: execution reverted: ERC20: transfer amount exceeds balance at Wallet.send (wallet.js:42) code=CALL_EXCEPTION",
-contract:"contract Vault { address public owner; function withdraw(uint amount) public { require(msg.sender==owner); payable(owner).transfer(amount); } }"};
+contract:"contract Vault { address public owner; function withdraw(uint amount) public { require(msg.sender==owner); payable(owner).transfer(amount); } }",
+wallet:"wallet 0x1111111111111111111111111111111111111111 activity: received 12.5 LCAI in tx 0x8f3a..., sent 2 LCAI for gas top up, last active block 1842033"};
+const $=id=>document.getElementById(id);
+function loadHist(){try{return JSON.parse(localStorage.getItem("lightlens-history")||"[]")}catch(e){return[]}}
+function saveHist(h){localStorage.setItem("lightlens-history",JSON.stringify(h.slice(0,20)))}
+function proofText(d){return "model: "+d.model+"\njob_id: "+(d.job_id||"-")+"\ntx_hash: "+(d.tx_hash||"-")+"\nworker: "+(d.worker||"-")}
+function show(d){last=d;$("out").hidden=false;$("text").textContent=d.explanation;$("proof").textContent=proofText(d);$("sharemsg").textContent=""}
+function renderHist(){
+ const h=loadHist(),box=$("hist");box.textContent="";
+ if(!h.length){box.innerHTML="<p><small>No explanations yet.</small></p>";return}
+ h.forEach((e,i)=>{
+  const div=document.createElement("div");div.className="hist";
+  const title=document.createElement("div");
+  title.textContent=e.mode+" · "+new Date(e.ts).toLocaleString()+" · job "+(e.job_id||"-");
+  const prev=document.createElement("p");prev.innerHTML="<small></small>";
+  prev.firstChild.textContent=e.explanation.slice(0,140);
+  const open=document.createElement("button");open.textContent="Open";
+  open.onclick=()=>{mode=e.mode;document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode===mode));$("input").value=e.input;show(e);window.scrollTo({top:$("out").offsetTop,behavior:"smooth"})};
+  const del=document.createElement("button");del.textContent="Delete";
+  del.onclick=()=>{const hh=loadHist();hh.splice(i,1);saveHist(hh);renderHist()};
+  div.append(title,prev,open,document.createTextNode(" "),del);box.append(div);
+ });
+}
 document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;
 document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x===b))});
-document.getElementById("sample").onclick=()=>document.getElementById("input").value=samples[mode];
-document.getElementById("go").onclick=async()=>{
- const out=document.getElementById("out"),text=document.getElementById("text"),proof=document.getElementById("proof");
+$("sample").onclick=()=>$("input").value=samples[mode];
+$("clearhist").onclick=()=>{saveHist([]);renderHist()};
+$("share").onclick=async()=>{
+ if(!last)return;
+ const txt="LightLens explanation ("+last.mode+")\n\n"+last.explanation+"\n\nProof\n"+proofText(last);
+ try{
+  if(navigator.share){await navigator.share({title:"LightLens result",text:txt});$("sharemsg").textContent="Shared."}
+  else{await navigator.clipboard.writeText(txt);$("sharemsg").textContent="Copied to clipboard."}
+ }catch(e){$("sharemsg").textContent="Share cancelled."}
+};
+$("go").onclick=async()=>{
+ const out=$("out"),text=$("text"),proof=$("proof");
  out.hidden=false;text.textContent="Asking the Lightchain network...";proof.textContent="";
  try{
+  const input=$("input").value;
   const r=await fetch("/api/explain",{method:"POST",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({mode,text:document.getElementById("input").value})});
+   body:JSON.stringify({mode,text:input})});
   const d=await r.json();
   if(!r.ok)throw new Error(d.error||r.status);
-  text.textContent=d.explanation;
-  proof.textContent="model: "+d.model+"\njob_id: "+(d.job_id||"-")+"\ntx_hash: "+(d.tx_hash||"-")+"\nworker: "+(d.worker||"-");
+  const entry={ts:Date.now(),mode,input,explanation:d.explanation,model:d.model,job_id:d.job_id,tx_hash:d.tx_hash,worker:d.worker};
+  show(entry);
+  const h=loadHist();h.unshift(entry);saveHist(h);renderHist();
  }catch(e){text.textContent="Could not explain: "+e.message}
 };
+renderHist();
 </script></main></body></html>
